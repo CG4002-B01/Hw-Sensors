@@ -2,30 +2,37 @@
 #include <Adafruit_Sensor.h>
 #include <Wire.h>
 
+#define PACKET_LEN 20
+
+char sequenceNum; //for packet handling
+char ackPacket[] = {'A','C','K'};
+int ackPacketLen = 3;
+
 Adafruit_MPU6050 mpu;
 
 #define MPU6050_I2C_ADDRESS 0x68   // Default MPU-6050 address
 #define MPU6050_WHO_AM_I 0x75      // R Who am I address
 
 
-float AccX, AccY, AccZ;
-float GyroX, GyroY, GyroZ;
-float AccErrorX, AccErrorY, AccErrorZ, GyroErrorX, GyroErrorY, GyroErrorZ;
-float currAccX, currAccY, currAccZ, currGyroX, currGyroY, currGyroZ;
-float processedAccX, processedAccY, processedAccZ, processedGyroX, processedGyroY, processedGyroZ;
+int16_t AccX, AccY, AccZ;
+int16_t GyroX, GyroY, GyroZ;
+int16_t AccErrorX, AccErrorY, AccErrorZ, GyroErrorX, GyroErrorY, GyroErrorZ;
+int16_t currAccX, currAccY, currAccZ, currGyroX, currGyroY, currGyroZ;
+int16_t processedAccX, processedAccY, processedAccZ, processedGyroX, processedGyroY, processedGyroZ;
 
 int c = 0;
 int numCalibrate = 200;
 //for imu with address 0x98
 //for player 1
 
+/*
 const float biasAccelX = 0.14; 
 const float biasAccelY = -0.10;
 const float biasAccelZ = 0.18;
 const float biasGyroX = -0.01;
 const float biasGyroY = 0.08;
 const float biasGyroZ = -0.00;
-
+*/
 //for imu with address 0x68
 //for player 2 
 /*
@@ -53,14 +60,23 @@ float gyroYArray[WINDOW_SIZE] = {0};
 float gyroZArray[WINDOW_SIZE] = {0};
 */
 
-float accelXSum = 0;
-float accelYSum = 0;
-float accelZSum = 0;
-float gyroXSum = 0;
-float gyroYSum = 0;
-float gyroZSum = 0;
+int16_t accelXSumOld = 0;
+int16_t accelYSumOld = 0;
+int16_t accelZSumOld = 0;
+int16_t accelXSumNew = 0;
+int16_t accelYSumNew = 0;
+int16_t accelZSumNew = 0;
 
-int windowCounter = 0;
+int16_t windowSize = 8;
+int16_t windowCounter = 0;
+int16_t value = 0;
+int16_t threshold = 3500;
+
+int16_t dataCollection[100][6];
+bool dataPrinting = false;
+bool isCollectingData = false;
+int16_t dataCollectionCount = 0;
+int time = 0;
 
 void calibrateIMU(void) {
 
@@ -118,20 +134,64 @@ void calibrateIMU(void) {
   ***/
 }
 
+void deliverDataPacket(char data[], int dataLen) { //max data size is 17
+  char packet[PACKET_LEN];
+  packet[0] = 'C'; //device ID
+  packet[1] = sequenceNum;
+  
+  for (int i = 0; i < dataLen; i++) { //append data
+      packet[i+2] = data[i];
+  }
+
+  for (int i = dataLen + 2; i < PACKET_LEN - 1; i++) { //append padding
+      packet[i] = '0';
+  }
+  
+  char checksum = 0;
+  for (int i = 0; i < PACKET_LEN - 1; i++) { //calculate checksum
+      checksum ^= packet[i];
+  }
+  
+  packet[PACKET_LEN - 1] = checksum; //append checksum
+  Serial.write(packet, PACKET_LEN);
+}
+
+void respHandshake() {
+  while(true) {
+    deliverDataPacket(ackPacket, ackPacketLen);
+    delay(100);
+    while(true) {
+      if(Serial.available()) { //handshake success
+        int value = Serial.read();
+        if(value == 'A') {
+          return;
+        } else if (value == 'H') { //handshake reinitiated by laptop
+          deliverDataPacket(ackPacket, ackPacketLen); //resend ack packet
+          delay(100);
+        }
+      }
+    }
+  }
+}
+
+void flipSequenceNum() {
+  sequenceNum = (sequenceNum=='0') ? '1' : '0';
+}
+
 void setup(void) {
 	Serial.begin(115200);
   //WhoAmI();
 	// Try to initialize!
 	if (!mpu.begin()) {
-		Serial.println("Failed to find MPU6050 chip");
+		//Serial.println("Failed to find MPU6050 chip");
 		while (1) {
 		  delay(10);
-      WhoAmI(); 
+      //WhoAmI(); 
 		}
 	}
-	Serial.println("MPU6050 Found!");
-  WhoAmI();
-  
+	//Serial.println("MPU6050 Found!");
+  //WhoAmI();
+
 	// set accelerometer range to +-8G
 	mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
 
@@ -144,30 +204,64 @@ void setup(void) {
   calibrateIMU();
   
 	delay(100);
+  /*
+  sequenceNum = '0';
+  while(true) {
+    if(Serial.available() && Serial.read() == 'H') {
+      respHandshake();
+      break;
+    }
+  }
+  */
   prevTime = micros();
 }
 
 void loop() {
 	/* Get new sensor events with the readings */
-	sensors_event_t a, g, temp;
-	mpu.getEvent(&a, &g, &temp);
+	//sensors_event_t a, g, temp;
+	//mpu.getEvent(&a, &g, &temp);
 
   //getting data
+  /*
   currAccX = a.acceleration.x;
   currAccY = a.acceleration.y;
   currAccZ = a.acceleration.z;
   currGyroX = g.gyro.x;
   currGyroY = g.gyro.y;
   currGyroZ = g.gyro.z;
-  
+  */
+  Wire.beginTransmission(MPU6050_I2C_ADDRESS);
+  Wire.write(0x3B);                         // ACCEL_XOUT_H, start reading and increment the address from here
+  Wire.endTransmission();
+  Wire.requestFrom(MPU6050_I2C_ADDRESS, 14);
+
+  currAccX = Wire.read() << 8 | Wire.read();
+  currAccY = Wire.read() << 8 | Wire.read();
+  currAccZ = Wire.read() << 8 | Wire.read();
+
+  //temp = Wire.read() << 8 | Wire.read();
+
+  currGyroX = Wire.read() << 8 | Wire.read();
+  currGyroY = Wire.read() << 8 | Wire.read();
+  currGyroZ = Wire.read() << 8 | Wire.read();
+
   //processing offsets
+  /*
   processedAccX = currAccX - biasAccelX;
   processedAccY = currAccY - biasAccelY;
   processedAccZ = currAccZ - biasAccelZ;
   processedGyroX = currGyroX - biasGyroX;
   processedGyroY = currGyroY - biasGyroY;
   processedGyroZ = currGyroZ - biasGyroZ;
-
+  */
+  
+  processedAccX = currAccX;
+  processedAccY = currAccY;
+  processedAccZ = currAccZ;
+  processedGyroX = currGyroX;
+  processedGyroY = currGyroY;
+  processedGyroZ = currGyroZ;
+  
   /*
   accelXArray[windowCounter] = processedAccX;
   accelYArray[windowCounter] = processedAccY;
@@ -176,57 +270,94 @@ void loop() {
   gyroYArray[windowCounter] = processedGyroY;
   gyroZArray[windowCounter] = processedGyroZ;
   */
-  accelXSum += processedAccX;
-  accelYSum += processedAccY;
-  accelZSum += processedAccZ;
-  gyroXSum += processedGyroX;
-  gyroYSum += processedGyroY;
-  gyroZSum += processedGyroZ;
-  
-
-  windowCounter += 1;
-  //Serial.print("windowCOunter: ");
-  //Serial.println(windowCounter);
-  if(windowCounter == WINDOW_SIZE - 1){
-    windowCounter = 0;
+  if(isCollectingData){
+    //collecting data
     
-    //calculating average
-    accelXSum = accelXSum/WINDOW_SIZE;
-    accelYSum = accelYSum/WINDOW_SIZE;
-    accelZSum = accelZSum/WINDOW_SIZE;
-    gyroXSum = gyroXSum/WINDOW_SIZE;
-    gyroYSum = gyroYSum/WINDOW_SIZE;
-    gyroZSum = gyroZSum/WINDOW_SIZE;
+    Serial.print(currAccX);
+    Serial.print(",");
+    Serial.print(currAccY);
+    Serial.print(",");
+    Serial.print(currAccZ);
+    Serial.print(",");
+    Serial.print(currGyroX);
+    Serial.print(",");
+    Serial.print(currGyroY);
+    Serial.print(",");
+    Serial.print(currGyroZ);
+    Serial.println("");  
     
-    Serial.print("Average Acceleration X: ");
-    Serial.print(accelXSum);
-    Serial.print(", Y: ");
-    Serial.print(accelYSum);
-    Serial.print(", Z: ");
-    Serial.print(accelZSum);
-    Serial.println(" m/s^2");    
-    //send data to ultra96
-
-    //resetting variables
-    accelXSum = 0;
-    accelYSum = 0;
-    accelZSum = 0;
-    gyroXSum = 0;
-    gyroYSum = 0;
-    gyroZSum = 0;
+    dataCollectionCount++;
+    if(dataCollectionCount == 90){
+      Serial.println(" ");
+      dataCollectionCount = 0;
+      isCollectingData = false;  
+    }
+  }else{
+    //action thresholding
+    if(windowCounter < 5){
+      accelXSumOld += processedAccX;
+      accelYSumOld += processedAccY;
+      accelZSumOld += processedAccZ;
+      /*
+      Serial.print(accelXSumOld);
+      Serial.print(",");
+      Serial.print(accelYSumOld);
+      Serial.print(",");
+      Serial.print(accelZSumOld);
+      Serial.print(",");
+      Serial.println("");
+      */
+    }else if (windowCounter >= 5 && windowCounter < 10){
+      accelXSumNew += processedAccX;
+      accelYSumNew += processedAccY;
+      accelZSumNew += processedAccZ;
+      /*
+      Serial.print(accelXSumNew);
+      Serial.print(",");
+      Serial.print(accelYSumNew);
+      Serial.print(",");
+      Serial.print(accelZSumNew);
+      Serial.print(",");
+      Serial.println("");    
+      */
+    }else if (windowCounter == 10){
+      value = abs((accelXSumNew - accelXSumOld)/5) + abs((accelYSumNew - accelYSumOld)/5) + abs((accelZSumNew - accelZSumOld)/5);      
+      
+      //Serial.print("value: ");
+      //Serial.print(value);
+      //Serial.println(""); 
+      
+      if(value > threshold){
+        //Serial.println("action detected!");
+        //Serial.println("//////////////////////////////////////////////////////////");
+        isCollectingData = true;
+      }
+      windowCounter = 0;
+      accelXSumOld = 0;
+      accelYSumOld = 0;
+      accelZSumOld = 0; 
+      accelXSumNew = 0;
+      accelYSumNew = 0;
+      accelZSumNew = 0; 
+    }
+    windowCounter += 1;
   }
+
   
 	//Print out the values 
-	/***
-	Serial.print("Acceleration X: ");
+	
+	//Serial.print("Acceleration X: ");
+  /*
 	Serial.print(currAccX);
-	Serial.print(", Y: ");
+	Serial.print(",");
 	Serial.print(currAccY);
-	Serial.print(", Z: ");
+	Serial.print(",");
 	Serial.print(currAccZ);
-	Serial.println(" m/s^2");
-  ***/
+  Serial.print(",");
+	*/
+	//Serial.println(" m/s^2");
   
+  /*
   Serial.print("Processed Acceleration X: ");
   Serial.print(processedAccX);
   Serial.print(", Y: ");
@@ -234,16 +365,18 @@ void loop() {
   Serial.print(", Z: ");
   Serial.print(processedAccZ);
   Serial.println(" m/s^2");
+  */
   
-  /***
-	Serial.print("Rotation X: ");
+	//Serial.print("Rotation X: ");
+  /*
 	Serial.print(currGyroX);
-	Serial.print(", Y: ");
+	Serial.print(",");
 	Serial.print(currGyroY);
-	Serial.print(", Z: ");
+	Serial.print(",");
 	Serial.print(currGyroZ);
-	Serial.println(" rad/s");
-  ***/
+	*/
+	//Serial.println("");
+  
   /***
   Serial.print("Processed Rotation X: ");
   Serial.print(processedGyroX);
@@ -254,8 +387,28 @@ void loop() {
   Serial.println(" rad/s");
   ***/
 
-	Serial.println("");
-  
+	//Serial.println("");
+  /*
+  if(Serial.available() && Serial.read() == 'H') {
+    respHandshake();
+  }
+
+  char data[12];
+  data[0] = (accelXSum >> 8) & 0xff;
+  data[1] = accelXSum & 0xff;
+  data[2] = (accelYSum >> 8) & 0xff;
+  data[3] = accelYSum & 0xff;
+  data[4] = (accelZSum >> 8) & 0xff;
+  data[5] = accelZSum & 0xff;
+  data[6] = (gyroXSum >> 8) & 0xff;
+  data[7] = gyroXSum & 0xff;
+  data[8] = (gyroYSum >> 8) & 0xff;
+  data[9] = gyroYSum & 0xff;
+  data[10] = (gyroZSum >> 8) & 0xff;
+  data[11] = gyroZSum & 0xff;
+  deliverDataPacket(data, 12);
+  */
+  //delay(100);
   //Serial.print("time taken for this loop");
   //Serial.println(micros() - prevTime);
   //prevTime = micros();
@@ -266,7 +419,7 @@ void loop() {
   //printing time + copying accel & gyro value + correcting bias takes roughly
   //3300 microseconds
   //limit is 20000 microseconds for 50Hz
-  /***
+  /*
   if(micros() - prevTime > sampleDuration + 100){
     while(true){
         Serial.print("GG");
@@ -274,12 +427,29 @@ void loop() {
   }
   //Serial.print("time taken for this loop");
   //Serial.println(micros() - prevTime);
+  */
+  //keep loopo at 50Hz if it runs too fast
+  //while(micros() - prevTime < sampleDuration);
+
+  //if(!isCollectingData){
+  time = micros() - prevTime;
+  if(micros() - prevTime > sampleDuration + 100){
+    while(true){
+        Serial.println(time);
+    }
+  }
+  //Serial.print("time taken for this loop");
+  //Serial.println(micros() - prevTime);
 
   //keep loopo at 50Hz if it runs too fast
   while(micros() - prevTime < sampleDuration);
+  //}
+  //if(isCollectingData){
+  //  dataPrinting = false;
+  //}
 
   prevTime = micros();
-  *///  
+   
 }
 
 void WhoAmI(){
