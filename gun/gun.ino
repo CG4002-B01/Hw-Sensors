@@ -2,7 +2,8 @@
 
 #define TRIGGER     4 // actually an input trigger
 #define LED         13
-#define IR          2
+//5 is for player 1 gun while player 2 gun is 2
+#define IR          5
 #define BUZZER      3
 
 uint16_t player1Address = 0x0102;
@@ -41,9 +42,11 @@ void loop()
     //if the button has been pressed, lets toggle the LED from "off to on" or "on to off"
     if ( (buttonState == LOW) && (!isTriggerPulled) ) {
         command += 1;
-        IrSender.sendNEC(player2Address,command,0);
+        IrSender.sendNEC(player1Address,command,0);
         isTriggerPulled = true;
-        tone(BUZZER, 3000, 200);
+        tone(BUZZER, 3000);
+        delay(200);
+        noTone(BUZZER);
       //digitalWrite(LED, HIGH); //turn LED on
       //ledState = -ledState; //now the LED is on, we need to change the state
       lastDebounceTime = millis(); //set the current time
