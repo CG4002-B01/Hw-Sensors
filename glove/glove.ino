@@ -130,15 +130,18 @@ void calibrateIMU(void) {
 
 void deliverMsgPacket(char data[], int dataLen) { //max data size is 16 bytes
   char packet[PACKET_LEN];
-  packet[0] = DEVICE_ID;
-  packet[1] = sequenceNum;
-  packet[2] = 'M';
+  packet[0] = 'Z';
+  packet[1] = 'Z';
+  packet[2] = 'Z';
+  packet[3] = DEVICE_ID;
+  packet[4] = sequenceNum;
+  packet[5] = 'M';
   
   for (int i = 0; i < dataLen; i++) { //append data
-      packet[i+3] = data[i];
+      packet[i+6] = data[i];
   }
 
-  for (int i = dataLen + 3; i < PACKET_LEN - 1; i++) { //append padding
+  for (int i = dataLen + 6; i < PACKET_LEN - 1; i++) { //append padding
       packet[i] = '0';
   }
   
@@ -153,15 +156,18 @@ void deliverMsgPacket(char data[], int dataLen) { //max data size is 16 bytes
 
 void deliverDataPacket(char data[], int dataLen) { //max data size is 16 bytes
   char packet[PACKET_LEN];
-  packet[0] = DEVICE_ID;
-  packet[1] = sequenceNum;
-  packet[2] = 'D';
+  packet[0] = 'Z';
+  packet[1] = 'Z';
+  packet[2] = 'Z';
+  packet[3] = DEVICE_ID;
+  packet[4] = sequenceNum;
+  packet[5] = 'D';
   
   for (int i = 0; i < dataLen; i++) { //append data
-      packet[i+3] = data[i];
+      packet[i+6] = data[i];
   }
 
-  for (int i = dataLen + 3; i < PACKET_LEN - 1; i++) { //append padding
+  for (int i = dataLen + 6; i < PACKET_LEN - 1; i++) { //append padding
       packet[i] = '0';
   }
   
