@@ -23,27 +23,25 @@ int16_t processedAccX, processedAccY, processedAccZ, processedGyroX, processedGy
 
 int c = 0;
 int numCalibrate = 200;
-//for imu with address 0x98
-//for player 1
 
+//for player 1
 /*
-const float biasAccelX = 0.14; 
-const float biasAccelY = -0.10;
-const float biasAccelZ = 0.18;
-const float biasGyroX = -0.01;
-const float biasGyroY = 0.08;
-const float biasGyroZ = -0.00;
+const int16_t biasAccelX = -110; 
+const int16_t biasAccelY = -19;
+const int16_t biasAccelZ = 95;
+const int16_t biasGyroX = -110;
+const int16_t biasGyroY = -23;
+const int16_t biasGyroZ = -149;
 */
-//for imu with address 0x68
+
 //for player 2 
-/*
-const float biasAccelX = 0.30; 
-const float biasAccelY = 0.30;
-const float biasAccelZ = -1.15;
-const float biasGyroX = 0.02;
-const float biasGyroY = -0.05;
-const float biasGyroZ = 0.00;  
-*/
+const int16_t biasAccelX = -85; 
+const int16_t biasAccelY = -77;
+const int16_t biasAccelZ = -33;
+const int16_t biasGyroX = -87;
+const int16_t biasGyroY = -80;
+const int16_t biasGyroZ = 55;  
+
 
 float elapsedTime, currentTime, previousTime;
 uint32_t prevTime;
@@ -67,7 +65,6 @@ int16_t windowCounter = 0;
 int16_t value = 0;
 int16_t threshold = 3500;
 
-int16_t dataCollection[100][6];
 bool isCollectingData = false;
 int16_t dataCollectionCount = 0;
 int time = 0;
@@ -75,12 +72,19 @@ int time = 0;
 void calibrateIMU(void) {
 
   while (c < numCalibrate) {
-    sensors_event_t a, g, temp;
-    mpu.getEvent(&a, &g, &temp);
 
-    AccX = a.acceleration.x;
-    AccY = a.acceleration.y;
-    AccZ = a.acceleration.z;
+    
+    //sensors_event_t a, g, temp;
+    //mpu.getEvent(&a, &g, &temp);
+
+    Wire.beginTransmission(MPU6050_I2C_ADDRESS);
+    Wire.write(0x3B);                         // ACCEL_XOUT_H, start reading and increment the address from here
+    Wire.endTransmission();
+    Wire.requestFrom(MPU6050_I2C_ADDRESS, 14);
+    
+    AccX = Wire.read() << 8 | Wire.read();
+    AccY = Wire.read() << 8 | Wire.read();
+    AccZ = Wire.read() << 8 | Wire.read();
 
     AccErrorX = AccErrorX + AccX;
     AccErrorY = AccErrorY + AccY;
@@ -95,12 +99,17 @@ void calibrateIMU(void) {
   c = 0;
   // Read gyro values 200 times
   while (c < numCalibrate) {
-    sensors_event_t a, g, temp;
-    mpu.getEvent(&a, &g, &temp);
+    //sensors_event_t a, g, temp;
+    ///mpu.getEvent(&a, &g, &temp);
+
+    Wire.beginTransmission(MPU6050_I2C_ADDRESS);
+    Wire.write(0x3B);                         // ACCEL_XOUT_H, start reading and increment the address from here
+    Wire.endTransmission();
+    Wire.requestFrom(MPU6050_I2C_ADDRESS, 14);
     
-    GyroX = g.gyro.x;
-    GyroY = g.gyro.y;
-    GyroZ = g.gyro.z;
+    GyroX = Wire.read() << 8 | Wire.read();
+    GyroY = Wire.read() << 8 | Wire.read();
+    GyroZ = Wire.read() << 8 | Wire.read();
     // Sum all readings
     GyroErrorX = GyroErrorX + GyroX;
     GyroErrorY = GyroErrorY + GyroY;
@@ -112,7 +121,7 @@ void calibrateIMU(void) {
   GyroErrorY = GyroErrorY / numCalibrate;
   GyroErrorZ = GyroErrorZ / numCalibrate;
   // Print the error values on the Serial Monitor
-  /***
+  
   Serial.print("AccErrorX: ");
   Serial.println(AccErrorX);
   Serial.print("AccErrorY: ");
@@ -125,7 +134,7 @@ void calibrateIMU(void) {
   Serial.println(GyroErrorY);
   Serial.print("GyroErrorZ: ");
   Serial.println(GyroErrorZ);
-  ***/
+  
 }
 
 void deliverMsgPacket(char data[], int dataLen) { //max data size is 16 bytes
@@ -219,7 +228,7 @@ void setup(void) {
 	// set filter bandwidth to 21 Hz
 	mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
 
-  calibrateIMU();
+  //calibrateIMU();
   
 	delay(100);
 
@@ -263,12 +272,12 @@ void loop() {
   currGyroZ = Wire.read() << 8 | Wire.read();
 
   //processing offsets
-  processedAccX = currAccX;
-  processedAccY = currAccY;
-  processedAccZ = currAccZ;
-  processedGyroX = currGyroX;
-  processedGyroY = currGyroY;
-  processedGyroZ = currGyroZ;
+  processedAccX = currAccX - biasAccelX;
+  processedAccY = currAccY - biasAccelY;
+  processedAccZ = currAccZ - biasAccelZ;
+  processedGyroX = currGyroX - biasGyroX;
+  processedGyroY = currGyroY - biasGyroY;
+  processedGyroZ = currGyroZ - biasGyroZ;
   
   if(isCollectingData){
     //collecting data
@@ -370,23 +379,3 @@ void loop() {
   prevTime = micros();
    
 }
-/*
-void WhoAmI(){
-  uint8_t waiByte;                                    // Data will go here
-  MPU6050_Read(MPU6050_WHO_AM_I, &waiByte);           // Get data
-  Serial.print(F("Device WhoAmI reports as: 0x"));    // 
-  Serial.println(waiByte,HEX);                        // Report WhoAmI data
-  }
-
-void MPU6050_Read(int address,uint8_t *data){            // Read from MPU6050. Needs register address, data array
-  int size = sizeof(*data);                              //
-  Wire.beginTransmission(MPU6050_I2C_ADDRESS);           // Begin talking to MPU6050
-  Wire.write(address);                                   // Set register address
-  Wire.endTransmission(false);                           // Hold the I2C-bus
-  Wire.requestFrom(MPU6050_I2C_ADDRESS, size, true);     // Request bytes, release I2C-bus after data read
-  int i = 0;                                             //
-  while(Wire.available()){                               //
-    data[i++]=Wire.read();                               // Add data to array
-  }
-}
-*/
