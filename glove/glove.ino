@@ -35,6 +35,7 @@ const int16_t biasGyroZ = -149;
 */
 
 //for player 2 
+
 const int16_t biasAccelX = -85; 
 const int16_t biasAccelY = -77;
 const int16_t biasAccelZ = -33;
@@ -46,11 +47,11 @@ const int16_t biasGyroZ = 55;
 float elapsedTime, currentTime, previousTime;
 uint32_t prevTime;
 //in microseconds
-//1/50 * 1000000
-uint32_t sampleDuration = 20000;
+//1/25 * 1000000
+uint32_t sampleDuration = 40000;
 
 //send dummyPacket to relay
-uint32_t dummyPacketDuration = 75;
+uint32_t dummyPacketDuration = 37;
 uint32_t dummyPacketCount = 0;
 
 int16_t accelXSumOld = 0;
@@ -265,8 +266,6 @@ void loop() {
   currAccY = Wire.read() << 8 | Wire.read();
   currAccZ = Wire.read() << 8 | Wire.read();
 
-  //temp = Wire.read() << 8 | Wire.read();
-
   currGyroX = Wire.read() << 8 | Wire.read();
   currGyroY = Wire.read() << 8 | Wire.read();
   currGyroZ = Wire.read() << 8 | Wire.read();
@@ -315,7 +314,7 @@ void loop() {
     Serial.println("");  
     */
     dataCollectionCount++;
-    if(dataCollectionCount == 90){
+    if(dataCollectionCount == 45){
       //Serial.println(" ");
       dataCollectionCount = 0;
       isCollectingData = false;  
