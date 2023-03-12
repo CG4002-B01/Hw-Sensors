@@ -1,4 +1,5 @@
 #include <IRremote.hpp>
+#include <FastLED.h>
 #define PACKET_LEN 20
 #define DEVICE_ID 'A'
 
@@ -12,8 +13,12 @@ char keepAliveMessage[] = {'K','E','E','P','A','L','I','V','E'};
 #define TRIGGER     4 // actually an input trigger
 #define LED         13
 //5 is for player 1 gun while player 2 gun is 2
-#define IR          2
+#define IR          5
 #define BUZZER      3
+
+#define LED_PIN     2
+#define NUM_LEDS    7
+CRGB leds[NUM_LEDS];
 
 uint16_t player1Address = 0x0102;
 uint16_t player2Address = 0x0103;
@@ -134,39 +139,67 @@ void deliverLosslessData(char data[], int dataLen) {
 void ammoCountEffects(int16_t magCount){
   switch(magCount){
     case 6:
-      tone(BUZZER, sound[0]);
-      delay(400);
-      noTone(BUZZER);
+      leds[0] = CRGB ( 255, 0, 0);
+      leds[1] = CRGB ( 255, 0, 0);
+      leds[2] = CRGB ( 255, 69, 0);
+      leds[3] = CRGB ( 255, 69, 0);
+      leds[4] = CRGB ( 0, 255, 0);
+      leds[5] = CRGB ( 0, 255, 0);
+      FastLED.show();
       break;
     case 5:
-      tone(BUZZER, sound[1]);
-      delay(400);
-      noTone(BUZZER);
+      leds[0] = CRGB ( 255, 0, 0);
+      leds[1] = CRGB ( 255, 0, 0);
+      leds[2] = CRGB ( 255, 69, 0);
+      leds[3] = CRGB ( 255, 69, 0);
+      leds[4] = CRGB ( 0, 255, 0);
+      leds[5] = CRGB ( 0, 0, 0);
+      FastLED.show();
       break;
     case 4:
-      tone(BUZZER, sound[2]);
-      delay(400);
-      noTone(BUZZER);
+      leds[0] = CRGB ( 255, 0, 0);
+      leds[1] = CRGB ( 255, 0, 0);
+      leds[2] = CRGB ( 255, 69, 0);
+      leds[3] = CRGB ( 255, 69, 0);
+      leds[4] = CRGB ( 0, 0, 0);
+      leds[5] = CRGB ( 0, 0, 0);
+      FastLED.show();
       break;
     case 3:
-      tone(BUZZER, sound[3]);
-      delay(400);
-      noTone(BUZZER);
+      leds[0] = CRGB ( 255, 0, 0);
+      leds[1] = CRGB ( 255, 0, 0);
+      leds[2] = CRGB ( 255, 69, 0);
+      leds[3] = CRGB ( 0, 0, 0);
+      leds[4] = CRGB ( 0, 0, 0);
+      leds[5] = CRGB ( 0, 0, 0);
+      FastLED.show();
       break;
     case 2:
-      tone(BUZZER, sound[4]);
-      delay(400);
-      noTone(BUZZER);
+      leds[0] = CRGB ( 255, 0, 0);
+      leds[1] = CRGB ( 255, 0, 0);
+      leds[2] = CRGB ( 0, 0, 0);
+      leds[3] = CRGB ( 0, 0, 0);
+      leds[4] = CRGB ( 0, 0, 0);
+      leds[5] = CRGB ( 0, 0, 0);
+      FastLED.show();
       break;
     case 1:
-      tone(BUZZER, sound[5]);
-      delay(400);
-      noTone(BUZZER);
+      leds[0] = CRGB ( 255, 0, 0);
+      leds[1] = CRGB ( 0, 0, 0);
+      leds[2] = CRGB ( 0, 0, 0);
+      leds[3] = CRGB ( 0, 0, 0);
+      leds[4] = CRGB ( 0, 0, 0);
+      leds[5] = CRGB ( 0, 0, 0);
+      FastLED.show();
       break;
     case 0:
-      tone(BUZZER,3000);
-      delay(700);
-      noTone(BUZZER);
+      leds[0] = CRGB ( 0, 0, 0);
+      leds[1] = CRGB ( 0, 0, 0);
+      leds[2] = CRGB ( 0, 0, 0);
+      leds[3] = CRGB ( 0, 0, 0);
+      leds[4] = CRGB ( 0, 0, 0);
+      leds[5] = CRGB ( 0, 0, 0);
+      FastLED.show();
       break;     
   }
 }
@@ -180,6 +213,16 @@ void setup(){
     IrSender.begin(IR);
   
     sequenceNum = '0';
+
+    FastLED.addLeds<WS2812, LED_PIN, GRB>(leds, NUM_LEDS);
+    FastLED.setBrightness(16);
+    leds[0] = CRGB ( 255, 0, 0);
+    leds[1] = CRGB ( 255, 0, 0);
+    leds[2] = CRGB ( 255, 69, 0);
+    leds[3] = CRGB ( 255, 69, 0);
+    leds[4] = CRGB ( 0, 255, 0);
+    leds[5] = CRGB ( 0, 255, 0);
+    FastLED.show();
     
     while(true) {
       if(Serial.available() && Serial.read() == 'h') {
@@ -192,8 +235,14 @@ void setup(){
 
 void loop()
 {
-  if(Serial.available() && Serial.read() == 'h') {
-    respHandshake();
+  if(Serial.available()) {
+    int value = Serial.read();
+    if(value == 'h'){
+      respHandshake();
+    }else if (value <= 6){
+      magCount = value;
+      ammoCountEffects(magCount);
+    }
   }
   dummyPacketCount++;
   if(dummyPacketCount == dummyPacketDuration){
@@ -210,7 +259,9 @@ void loop()
 
     //if the button has been pressed, lets toggle the LED from "off to on" or "on to off"
     if ( (buttonState == LOW) && (!isTriggerPulled) ) {
-      IrSender.sendNEC(player1Address,shoot,0);
+      if(magCount > 0){
+        IrSender.sendNEC(player1Address,shoot,0);
+      }
       //Serial.println("shot");
       //send data to eval server
 
@@ -223,18 +274,7 @@ void loop()
       
       //do special effect
       isTriggerPulled = true;
-      ammoCountEffects(magCount);
-      
-      //reduce magcount
-      
-      if(magCount != 0){
-        magCount--;
-      }else if (magCount == 0 && isReload == false){
-        magCount == 0;
-      }else if (magCount == 0 && isReload == true){
-        //isReload = false;
-        magCount = 6;
-      }
+      //ammoCountEffects(magCount);
       
       lastDebounceTime = millis(); //set the current time
       isTriggerPulled = false;

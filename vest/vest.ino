@@ -139,11 +139,12 @@ void setup()
   
   FastLED.addLeds<WS2812, LED_PIN, GRB>(leds, NUM_LEDS);
   FastLED.setBrightness(16);
-  for (int i = 0; i < 5; i++) {
-    leds[i] = CRGB ( 0, 0, 255);
-    FastLED.show();
-    delay(40);
-  }
+  leds[0] = CRGB ( 255, 0, 0);
+  leds[1] = CRGB ( 255, 0, 0);
+  leds[2] = CRGB ( 255, 255, 0);
+  leds[3] = CRGB ( 255, 255, 0);
+  leds[4] = CRGB ( 0, 255, 0);
+  FastLED.show();
   
   sequenceNum = '0';
   
@@ -156,65 +157,54 @@ void setup()
 }  
 
 void lightPattern(int16_t health){
-  switch(health){
-    case 100:
-    case 90:
-      break;
-    case 80:
-    case 70:
-      leds[4] = CRGB ( 0, 0, 0);
-      FastLED.show();
-      break;
-    case 60:
-    case 50:
-      leds[3] = CRGB ( 0, 0, 0);
-      FastLED.show();
-      break;
-    case 40:
-    case 30:
-      leds[2] = CRGB ( 0, 0, 0);
-      FastLED.show();
-      break;
-    case 20:
-    case 10:
-      leds[1] = CRGB ( 0, 0, 0);
-      FastLED.show();
-      break;
-    case 0:
-    case -10:
-    case -20:
-    case -30:
-      //reset hit variable?
-      
-      leds[0] = CRGB ( 0, 0, 0);
-      delay(100);
-      //death lights
-      leds[0] = CRGB ( 255, 0, 0);
-      FastLED.show();
-      delay(100);
-      leds[0] = CRGB ( 0, 0, 0);
-      FastLED.show();
-      delay(100); 
-      leds[0] = CRGB ( 255, 0, 0);
-      FastLED.show();
-      delay(100);
-      leds[0] = CRGB ( 0, 0, 0);
-      FastLED.show();
-      delay(100);
-      leds[0] = CRGB ( 255, 0, 0);
-      FastLED.show();
-      delay(100);
-      leds[0] = CRGB ( 0, 0, 0);
-      FastLED.show();
-      delay(100);       
-      
-      //refill health
-      for (int i = 0; i < 5; i++) {
-        leds[i] = CRGB ( 0, 0, 255);
-        FastLED.show();
-        delay(200);
-      }
-      break;      
+  if(health > 80){
+    //show 5 leds
+    leds[0] = CRGB ( 255, 0, 0);
+    leds[1] = CRGB ( 255, 0, 0);
+    leds[2] = CRGB ( 255, 255, 0);
+    leds[3] = CRGB ( 255, 255, 0);
+    leds[4] = CRGB ( 0, 255, 0);
+    FastLED.show();
+  }else if (health > 60 && health <= 80){
+    //show 4 leds
+    leds[0] = CRGB ( 255, 0, 0);
+    leds[1] = CRGB ( 255, 0, 0);
+    leds[2] = CRGB ( 255, 255, 0);
+    leds[3] = CRGB ( 255, 255, 0);
+    leds[4] = CRGB ( 0, 0, 0);
+    FastLED.show();
+  }else if (health > 40 && health <= 60){
+    //show 3 leds
+    leds[0] = CRGB ( 255, 0, 0);
+    leds[1] = CRGB ( 255, 0, 0);
+    leds[2] = CRGB ( 255, 255, 0);
+    leds[3] = CRGB ( 0, 0, 0);
+    leds[4] = CRGB ( 0, 0, 0);
+    FastLED.show();
+  }else if (health > 20 && health <= 40){
+    //show 2 leds
+    leds[0] = CRGB ( 255, 0, 0);
+    leds[1] = CRGB ( 255, 0, 0);
+    leds[2] = CRGB ( 0, 0, 0);
+    leds[3] = CRGB ( 0, 0, 0);
+    leds[4] = CRGB ( 0, 0, 0);
+    FastLED.show();
+  }else if (health > 0 && health <= 20){
+    //show 1 leds
+    leds[0] = CRGB ( 255, 0, 0);
+    leds[1] = CRGB ( 0, 0, 0);
+    leds[2] = CRGB ( 0, 0, 0);
+    leds[3] = CRGB ( 0, 0, 0);
+    leds[4] = CRGB ( 0, 0, 0);
+    FastLED.show();
+  }else{
+    //refill all led as rebirth is instantaneous
+    leds[0] = CRGB ( 0, 0, 0);
+    leds[1] = CRGB ( 0, 0, 0);
+    leds[2] = CRGB ( 0, 0, 0);
+    leds[3] = CRGB ( 0, 0, 0);
+    leds[4] = CRGB ( 0, 0, 0);
+    FastLED.show();
   }
 }
 
@@ -231,8 +221,15 @@ void playLEDBuzzer(){
                                
 void loop()  
 {  
-  if(Serial.available() && Serial.read() == 'h') {
-  respHandshake();
+  if(Serial.available())
+  {
+    int value = Serial.read();
+    if(value == 'h') {
+      respHandshake();
+    } else if (value <= 100) {
+      health = value;
+      lightPattern(health);
+    }
   }
   dummyPacketCount++;
   if(dummyPacketCount == dummyPacketDuration){
@@ -265,19 +262,7 @@ void loop()
 
       //playLED
       
-      playLEDBuzzer();
-      //update health
-      health -= 10;
-      //update healthbar
-      isHealthUpdated = true;
-      if(isHealthUpdated){
-        lightPattern(health);
-        isHealthUpdated = false; 
-      } 
-      if(health == 0){
-        health = 100;
-      }
-        
+      playLEDBuzzer();        
       isShot = false;
   
       //Serial.println(F("number of registered shots:"));
