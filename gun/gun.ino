@@ -12,11 +12,11 @@ char keepAliveMessage[] = {'K','E','E','P','A','L','I','V','E'};
 
 #define TRIGGER     4 // actually an input trigger
 #define LED         13
-//5 is for player 1 gun while player 2 gun is 2
-#define IR          5
+
+#define IR          2
 #define BUZZER      3
 
-#define LED_PIN     2
+#define LED_PIN     5
 #define NUM_LEDS    7
 CRGB leds[NUM_LEDS];
 
@@ -261,6 +261,13 @@ void loop()
     if ( (buttonState == LOW) && (!isTriggerPulled) ) {
       if(magCount > 0){
         IrSender.sendNEC(player1Address,shoot,0);
+        tone(BUZZER, sound[3]);
+        delay(400);
+        noTone(BUZZER);
+      }else{
+        tone(BUZZER,3000);
+        delay(500);
+        noTone(BUZZER);
       }
       //Serial.println("shot");
       //send data to eval server
