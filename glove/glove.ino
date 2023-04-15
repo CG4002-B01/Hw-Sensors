@@ -2,6 +2,7 @@
 #include <Adafruit_Sensor.h>
 #include <Wire.h>
 
+//bluetooth variables
 #define PACKET_LEN 20
 #define DEVICE_ID 'C'
 
@@ -10,6 +11,7 @@ char ackPacket[] = {'A','C','K'};
 int ackPacketLen = 3;
 char keepAliveMessage[] = {'K','E','E','P','A','L','I','V','E'};
 
+//IMU variables
 Adafruit_MPU6050 mpu;
 
 #define MPU6050_I2C_ADDRESS 0x68   // Default MPU-6050 address
@@ -21,6 +23,7 @@ int16_t AccErrorX, AccErrorY, AccErrorZ, GyroErrorX, GyroErrorY, GyroErrorZ;
 int16_t currAccX, currAccY, currAccZ, currGyroX, currGyroY, currGyroZ;
 int16_t processedAccX, processedAccY, processedAccZ, processedGyroX, processedGyroY, processedGyroZ;
 
+//calibration variables
 int c = 0;
 int numCalibrate = 200;
 
@@ -43,7 +46,7 @@ const int16_t biasGyroX = -87;
 const int16_t biasGyroY = -80;
 const int16_t biasGyroZ = 55;  
 
-
+//variables to limit arduino loop duration
 float elapsedTime, currentTime, previousTime;
 uint32_t prevTime;
 //in microseconds
@@ -54,6 +57,7 @@ uint32_t sampleDuration = 40000;
 uint32_t dummyPacketDuration = 37;
 uint32_t dummyPacketCount = 0;
 
+//sliding window algorithm variables
 int16_t accelXSumOld = 0;
 int16_t accelYSumOld = 0;
 int16_t accelZSumOld = 0;
@@ -71,15 +75,9 @@ int16_t dataCollectionCount = 0;
 int time = 0;
 
 void calibrateIMU(void) {
-
   while (c < numCalibrate) {
-
-    
-    //sensors_event_t a, g, temp;
-    //mpu.getEvent(&a, &g, &temp);
-
     Wire.beginTransmission(MPU6050_I2C_ADDRESS);
-    Wire.write(0x3B);                         // ACCEL_XOUT_H, start reading and increment the address from here
+    Wire.write(0x3B);                         
     Wire.endTransmission();
     Wire.requestFrom(MPU6050_I2C_ADDRESS, 14);
     
@@ -100,11 +98,8 @@ void calibrateIMU(void) {
   c = 0;
   // Read gyro values 200 times
   while (c < numCalibrate) {
-    //sensors_event_t a, g, temp;
-    ///mpu.getEvent(&a, &g, &temp);
-
     Wire.beginTransmission(MPU6050_I2C_ADDRESS);
-    Wire.write(0x3B);                         // ACCEL_XOUT_H, start reading and increment the address from here
+    Wire.write(0x3B);                      
     Wire.endTransmission();
     Wire.requestFrom(MPU6050_I2C_ADDRESS, 14);
     
@@ -122,7 +117,6 @@ void calibrateIMU(void) {
   GyroErrorY = GyroErrorY / numCalibrate;
   GyroErrorZ = GyroErrorZ / numCalibrate;
   // Print the error values on the Serial Monitor
-  
   Serial.print("AccErrorX: ");
   Serial.println(AccErrorX);
   Serial.print("AccErrorY: ");
@@ -134,8 +128,7 @@ void calibrateIMU(void) {
   Serial.print("GyroErrorY: ");
   Serial.println(GyroErrorY);
   Serial.print("GyroErrorZ: ");
-  Serial.println(GyroErrorZ);
-  
+  Serial.println(GyroErrorZ); 
 }
 
 void deliverMsgPacket(char data[], int dataLen) { //max data size is 16 bytes
@@ -242,7 +235,6 @@ void setup(void) {
     }
   }
   
-  
   prevTime = micros();
 }
 
@@ -251,14 +243,9 @@ void loop() {
     respHandshake();
   }
 	
-	/* Get new sensor events with the readings */
-	//sensors_event_t a, g, temp;
-	//mpu.getEvent(&a, &g, &temp);
-
   //getting data
-
   Wire.beginTransmission(MPU6050_I2C_ADDRESS);
-  Wire.write(0x3B);                         // ACCEL_XOUT_H, start reading and increment the address from here
+  Wire.write(0x3B);                         
   Wire.endTransmission();
   Wire.requestFrom(MPU6050_I2C_ADDRESS, 14);
 
@@ -280,8 +267,6 @@ void loop() {
   
   if(isCollectingData){
     //collecting data
-
-    
     char data[12];
     data[0] = (currAccX >> 8) & 0xff;
     data[1] = currAccX & 0xff;
@@ -298,21 +283,7 @@ void loop() {
     //needed
   
     deliverDataPacket(data, 12);
-    
-    /*
-    Serial.print(currAccX);
-    Serial.print(",");
-    Serial.print(currAccY);
-    Serial.print(",");
-    Serial.print(currAccZ);
-    Serial.print(",");
-    Serial.print(currGyroX);
-    Serial.print(",");
-    Serial.print(currGyroY);
-    Serial.print(",");
-    Serial.print(currGyroZ);
-    Serial.println("");  
-    */
+
     dataCollectionCount++;
     if(dataCollectionCount == 45){
       //Serial.println(" ");
@@ -321,7 +292,6 @@ void loop() {
     }
   }else{
      dummyPacketCount++;
-     //Serial.println(dummyPacketCount);
     
     //action thresholding
     if(windowCounter < 5){
@@ -355,26 +325,10 @@ void loop() {
     }
     
   }
-
-  //if(!isCollectingData){
   time = micros() - prevTime;
-  /*
-  if(micros() - prevTime > sampleDuration + 100){
-    while(true){
-        Serial.println(time);
-    }
-  }
-  */
-  //Serial.print("time taken for this loop");
-  //Serial.println(micros() - prevTime);
 
   //keep loopo at 50Hz if it runs too fast
   while(micros() - prevTime < sampleDuration);
-  //}
-  //if(isCollectingData){
-  //  dataPrinting = false;
-  //}
 
   prevTime = micros();
-   
 }

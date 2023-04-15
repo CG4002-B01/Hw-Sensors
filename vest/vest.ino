@@ -3,10 +3,12 @@
 #include <Wire.h>
 #include <FastLED.h>
 
+//LED strip variables
 #define LED_PIN     2
 #define NUM_LEDS    7
 CRGB leds[NUM_LEDS];
 
+//Bluetooth variables
 #define PACKET_LEN 20
 #define DEVICE_ID 'B'
 
@@ -21,6 +23,7 @@ char keepAliveMessage[] = {'K','E','E','P','A','L','I','V','E'};
 uint32_t dummyPacketDuration = 2000000;
 uint32_t dummyPacketCount = 0;
 
+//Vest variables
 #define IR  5
 #define BUZZER   A3
 int LED_BAR[] = {3, 4};
@@ -240,18 +243,10 @@ void loop()
   
   isHealthUpdated = false;
   if (IrReceiver.decode()) {
-
-    //Serial.println("Received something...");    
-    //IrReceiver.printIRResultShort(&Serial);
-    //IrReceiver.printIRResultRawFormatted(&Serial, true); // Prints a summary of the received data
-    //Serial.println();
-    //IrReceiver.resume(); // Important, enables to receive the next IR signal
-
-    if (IrReceiver.decodedIRData.address == player1Address) {
+    if (IrReceiver.decodedIRData.address == player2Address) {
       // set isSHot to true to trigger vibration routine
       isShot = true;
-      command = IrReceiver.decodedIRData.command;
-      //has_ack = false; 
+      command = IrReceiver.decodedIRData.command; 
       
       //send hit data
       char data[2];
@@ -261,19 +256,9 @@ void loop()
       flipSequenceNum();
 
       //playLED
-      
       playLEDBuzzer();        
       isShot = false;
-  
-      //Serial.println(F("number of registered shots:"));
-      //Serial.println(hit);
-      //Serial.println(F("number of gunshots:"));
-      //Serial.println(command);
     }  
-
-    
-    //IrReceiver.resume();
-    //delay(200);
     IrReceiver.begin(IR, ENABLE_LED_FEEDBACK);
   }  
 }  
