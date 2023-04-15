@@ -1,5 +1,5 @@
 # Hardware Sensors
-This repository contains codes for the Hardware Sensors. 
+This repository contains code for the Hardware Sensors. 
 
 # Folders
 ## Glove
